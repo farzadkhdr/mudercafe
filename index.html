@@ -188,6 +188,29 @@
             transition: opacity 0.2s ease;
         }
         .paid-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        /* دوگمەی چالاککردنی دەنگ */
+        .sound-bar {
+            padding: 10px 15px;
+            display: flex;
+            gap: 10px;
+        }
+        .sound-bar button {
+            flex: 1;
+            padding: 12px;
+            background: var(--success);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .sound-bar button:disabled {
+            background: #2e3340;
+            color: #10b981;
+            cursor: default;
+        }
     </style>
 </head>
 <body>
@@ -205,6 +228,15 @@
         <h1><i class="fa-solid fa-mug-hot"></i> پانێڵی بەڕێوەبەر</h1>
         <span style="font-size:0.8rem; color:#10b981;">● پەیوەستە بە Firebase</span>
     </header>
+
+    <div class="sound-bar">
+        <button id="enable-sound-btn" onclick="enableSoundAndNotif()">
+            <i class="fa-solid fa-bell"></i> چالاککردنی دەنگ و نۆتیفیکەیشن
+        </button>
+        <button id="test-sound-btn" onclick="playBeep(); showNotification('🔔 تاقیکردنەوە', 'دەنگ و نۆتیفیکەیشن کار دەکەن!');" style="flex:0.5; background: var(--accent); color:#000;">
+            <i class="fa-solid fa-play"></i> تاقیکردنەوە
+        </button>
+    </div>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('orders', this)">داواکاری مێزەکان (<span id="order-badge">0</span>)</button>
@@ -265,10 +297,76 @@
 
 <script>
     const API_URL = "https://faro-87144-default-rtdb.firebaseio.com";
-    const TOTAL_TABLES = 20; // ژمارەی کۆی مێزەکان
+    const TOTAL_TABLES = 20;
     let base64Image = "";
     let currentOrders = {};
 
+    /* ===== دەنگ و نۆتیفیکەیشن ===== */
+    let audioCtx = null;
+    let soundEnabled = false;
+    let lastOrderCount = 0;
+    let isFirstFetch = true;
+
+    function enableSoundAndNotif() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        audioCtx.resume().then(() => {
+            soundEnabled = true;
+            document.getElementById('enable-sound-btn').innerHTML = '<i class="fa-solid fa-check"></i> دەنگ چالاکە';
+            document.getElementById('enable-sound-btn').disabled = true;
+        });
+
+        if ("Notification" in window) {
+            Notification.requestPermission().then(perm => {
+                if (perm === "granted") {
+                    showNotification("✅ سەرکەوتوو", "دەنگ و نۆتیفیکەیشن چالاککران.");
+                }
+            });
+        }
+    }
+
+    function playBeep() {
+        if (!soundEnabled || !audioCtx) {
+            console.warn("دەنگ چالاک نییە. سەرەتا دوگمەی چالاککردن دابگرە.");
+            return;
+        }
+        try {
+            const now = audioCtx.currentTime;
+            [880, 1320].forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "sine";
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, now + i * 0.18);
+                gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.18 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.16);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + i * 0.18);
+                osc.stop(now + i * 0.18 + 0.18);
+            });
+        } catch (e) {
+            console.warn("Beep error:", e);
+        }
+    }
+
+    function showNotification(title, body) {
+        if (!("Notification" in window)) return;
+        if (Notification.permission !== "granted") return;
+        try {
+            new Notification(title, {
+                body: body,
+                icon: "https://raw.githubusercontent.com/farzadkhdr/cafe-menu-/main/IMG_1896.jpeg",
+                tag: "new-order",
+                renotify: true
+            });
+        } catch (e) {
+            console.warn("Notification error:", e);
+        }
+    }
+
+    /* ===== چوونە ژوورەوە ===== */
     function checkLogin() {
         const pass = document.getElementById('admin-pass').value;
         if (pass === "cafe1234") {
@@ -378,16 +476,29 @@
             currentOrders = data || {};
             const container = document.getElementById('orders-container');
 
+            const count = data ? Object.keys(data).length : 0;
+
+            // دەنگ و نۆتیفیکەیشن کاتێک داواکاری نوێ دێت (نەک لە یەکەم بارکردن)
+            if (!isFirstFetch && count > lastOrderCount) {
+                const newCount = count - lastOrderCount;
+                playBeep();
+                showNotification(
+                    "☕ داواکاری نوێ!",
+                    `${newCount} داواکاری نوێ هاتووە بۆ قاوەخانە.`
+                );
+            }
+            lastOrderCount = count;
+            isFirstFetch = false;
+
             if (!data) {
                 document.getElementById('order-badge').innerText = "0";
                 container.innerHTML = '<p class="empty-state">هیچ داواکارییەک نییە، شاشەکە خاوێنە ✨</p>';
                 return;
             }
 
-            const orderKeys = Object.keys(data);
-            document.getElementById('order-badge').innerText = orderKeys.length;
+            document.getElementById('order-badge').innerText = count;
 
-            container.innerHTML = orderKeys.map(key => {
+            container.innerHTML = Object.keys(data).map(key => {
                 const order = data[key];
                 const itemsHtml = (order.items || []).map(i => `
                     <div class="order-item">
@@ -431,12 +542,6 @@
         }
     }
 
-    /**
-     * قبووڵکردنی داواکاری
-     * @param {string} orderId - کلیلی داواکاری
-     * @param {boolean} isPaid - ئایا پارە دراوە؟
-     * @param {HTMLElement} btnEl - دوگمەکە کە کلیکی لێکراوە
-     */
     async function acceptOrder(orderId, isPaid, btnEl) {
         const order = currentOrders[orderId];
         if (!order) {
@@ -444,7 +549,6 @@
             return;
         }
 
-        // ناچالاککردنی هەردوو دوگمە
         const card = btnEl.closest('.order-card');
         const paidBtn = card.querySelector('.accept-btn');
         const unpaidBtn = card.querySelector('.unpaid-btn');
@@ -456,12 +560,10 @@
 
         try {
             if (isPaid) {
-                // پارە دراوە — دەسڕێتەوە
                 const res = await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 await fetchOrders();
             } else {
-                // پارە نەدراوە — دەگوازرێتەوە بۆ بەشی پارەی واسڵ نەکراو
                 const unpaidData = {
                     ...order,
                     unpaidAt: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
@@ -477,14 +579,11 @@
                 const res2 = await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
                 if (!res2.ok) throw new Error(`HTTP ${res2.status} (delete)`);
 
-                // نوێکردنەوەی هەردوو بەش
                 await Promise.all([fetchOrders(), fetchUnpaidOrders()]);
-
                 alert("✅ داواکارییەکە گواسترایەوە بۆ بەشی «پارەی واسڵ نەکراو».");
             }
         } catch (err) {
             alert(`❌ هەڵەیەک ڕوویدا: ${err.message}`);
-            // گەڕاندنەوەی دوگمەکان بۆ دۆخی سەرەتا
             paidBtn.disabled = false;
             unpaidBtn.disabled = false;
             btnEl.innerHTML = originalText;
