@@ -13,6 +13,7 @@
             --accent: #d4a373;
             --success: #10b981;
             --danger: #ef4444;
+            --warning: #f59e0b;
             --text-main: #ffffff;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', sans-serif; }
@@ -42,11 +43,12 @@
         }
         header h1 { font-size: 1.15rem; color: var(--accent); }
         .tabs {
-            display: flex; gap: 10px; padding: 15px;
+            display: flex; gap: 10px; padding: 15px; flex-wrap: wrap;
         }
         .tab-btn {
-            flex: 1; padding: 12px; background: var(--card-bg); color: #aaa;
+            flex: 1; min-width: 120px; padding: 12px; background: var(--card-bg); color: #aaa;
             border: 1px solid #262a34; border-radius: 12px; font-weight: 700; cursor: pointer;
+            font-size: 0.85rem;
         }
         .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
 
@@ -68,11 +70,46 @@
         .order-item {
             display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.95rem;
         }
-        .accept-btn {
-            width: 100%; margin-top: 15px; padding: 12px; background: var(--success);
-            color: #fff; border: none; border-radius: 12px; font-weight: 800; cursor: pointer;
-            font-size: 0.95rem;
+
+        /* بەشی تێبینی */
+        .order-note {
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px dashed rgba(245, 158, 11, 0.5);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin: 10px 0;
+            font-size: 0.88rem;
+            color: #fbbf24;
+            line-height: 1.6;
         }
+        .order-note strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.8rem;
+            color: #f59e0b;
+        }
+
+        /* دوگمەکانی قبووڵکردن */
+        .order-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .accept-btn, .unpaid-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .accept-btn { background: var(--success); color: #fff; }
+        .unpaid-btn { background: var(--warning); color: #000; }
 
         .form-card {
             background: var(--card-bg); padding: 20px; border-radius: 18px; border: 1px solid #262a34;
@@ -88,6 +125,62 @@
         }
         .prod-list-item img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; }
         .del-btn { background: var(--danger); color: #fff; border: none; padding: 8px 11px; border-radius: 8px; cursor: pointer; }
+
+        /* بەشی مێزی بەتاڵ */
+        .empty-tables-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .table-chip {
+            background: linear-gradient(160deg, rgba(16, 185, 129, 0.18), var(--card-bg));
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            border-radius: 16px;
+            padding: 18px 8px;
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.15rem;
+            color: var(--success);
+        }
+        .table-chip span {
+            display: block;
+            font-size: 0.65rem;
+            color: #888;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        .empty-state {
+            text-align: center;
+            color: #888;
+            margin-top: 40px;
+            line-height: 1.8;
+        }
+
+        /* بەشی پارەی واسڵ نەکراو */
+        .unpaid-card {
+            background: var(--card-bg);
+            border: 1px solid #2e3340;
+            border-right: 5px solid var(--warning);
+            border-radius: 18px;
+            padding: 18px;
+            margin-bottom: 15px;
+        }
+        .unpaid-card .table-badge {
+            background: var(--warning);
+        }
+        .paid-btn {
+            width: 100%;
+            margin-top: 15px;
+            padding: 12px;
+            background: var(--success);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
     </style>
 </head>
 <body>
@@ -108,15 +201,34 @@
 
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('orders', this)">داواکاری مێزەکان (<span id="order-badge">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('unpaid', this)">پارەی واسڵ نەکراو (<span id="unpaid-badge">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('empty-tables', this)">مێزی بەتاڵ</button>
         <button class="tab-btn" onclick="switchTab('add-item', this)">زیادکردنی کاڵا</button>
     </div>
 
+    <!-- بەشی داواکارییەکان -->
     <div id="orders" class="section active">
         <div id="orders-container">
             <p style="text-align:center; color:#888; margin-top:30px;">چاوەڕوانی داواکاری نوێ...</p>
         </div>
     </div>
 
+    <!-- بەشی پارەی واسڵ نەکراو -->
+    <div id="unpaid" class="section">
+        <div id="unpaid-container">
+            <p class="empty-state">هیچ داواکارییەکی پارە نەدراو نییە ✨</p>
+        </div>
+    </div>
+
+    <!-- بەشی مێزی بەتاڵ -->
+    <div id="empty-tables" class="section">
+        <p style="color:#888; font-size:0.9rem; margin-bottom:10px;">ئەم مێزانە هیچ داواکارییان لەسەر نییە:</p>
+        <div id="empty-tables-container" class="empty-tables-grid">
+            <p class="empty-state" style="grid-column: 1 / -1;">چاوەڕوانبە...</p>
+        </div>
+    </div>
+
+    <!-- بەشی زیادکردنی کاڵا -->
     <div id="add-item" class="section">
         <div class="form-card">
             <h3 style="margin-bottom:15px; color:var(--accent);">زیادکردنی کاڵای نوێ بۆ مینیو</h3>
@@ -146,7 +258,9 @@
 
 <script>
     const API_URL = "https://faro-87144-default-rtdb.firebaseio.com";
+    const TOTAL_TABLES = 20; // ژمارەی کۆی مێزەکان
     let base64Image = "";
+    let currentOrders = {};
 
     function checkLogin() {
         const pass = document.getElementById('admin-pass').value;
@@ -154,8 +268,12 @@
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('admin-panel').style.display = 'block';
             fetchOrders();
+            fetchUnpaidOrders();
             fetchProducts();
-            setInterval(fetchOrders, 3000);
+            setInterval(() => {
+                fetchOrders();
+                fetchUnpaidOrders();
+            }, 3000);
         } else {
             alert("❌ پاسوورد هەڵەیە!");
         }
@@ -166,6 +284,10 @@
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         document.getElementById(tabId).classList.add('active');
         btn.classList.add('active');
+
+        if (tabId === 'empty-tables') {
+            renderEmptyTables();
+        }
     }
 
     function handleImage(input) {
@@ -240,16 +362,18 @@
         }
     }
 
+    /* ===== داواکارییەکان ===== */
     async function fetchOrders() {
         try {
             const res = await fetch(`${API_URL}/orders.json`);
             if (!res.ok) return;
             const data = await res.json();
+            currentOrders = data || {};
             const container = document.getElementById('orders-container');
 
             if (!data) {
                 document.getElementById('order-badge').innerText = "0";
-                container.innerHTML = '<p style="text-align:center; color:#888; margin-top:40px;">هیچ داواکارییەک نییە، شاشەکە خاوێنە ✨</p>';
+                container.innerHTML = '<p class="empty-state">هیچ داواکارییەک نییە، شاشەکە خاوێنە ✨</p>';
                 return;
             }
 
@@ -265,6 +389,14 @@
                     </div>
                 `).join('');
 
+                // تێبینی ئەگەر هەبوو
+                const noteHtml = order.note ? `
+                    <div class="order-note">
+                        <strong><i class="fa-solid fa-note-sticky"></i> تێبینی موشتەری:</strong>
+                        ${order.note}
+                    </div>
+                ` : '';
+
                 return `
                     <div class="order-card">
                         <div class="order-top">
@@ -272,12 +404,104 @@
                             <span style="color:#888; font-size:0.85rem;">کاتژمێر: ${order.time || ''}</span>
                         </div>
                         ${itemsHtml}
+                        ${noteHtml}
                         <div style="border-top:1px dashed #333; margin-top:10px; padding-top:8px; display:flex; justify-content:space-between; font-weight:800; color:var(--accent);">
                             <span>کۆی گشتی:</span>
                             <span>${Number(order.total).toLocaleString()} دینار</span>
                         </div>
-                        <button class="accept-btn" onclick="acceptOrder('${key}')">
-                            <i class="fa-solid fa-check"></i> قبووڵکردن و خاوێنکردنەوە
+                        <div class="order-actions">
+                            <button class="accept-btn" onclick="acceptOrder('${key}', true)">
+                                <i class="fa-solid fa-check"></i> پارە دراوە
+                            </button>
+                            <button class="unpaid-btn" onclick="acceptOrder('${key}', false)">
+                                <i class="fa-solid fa-clock"></i> پارە نەدراوە
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    /**
+     * قبووڵکردنی داواکاری
+     * @param {string} orderId - کلیلی داواکاری
+     * @param {boolean} isPaid - ئایا پارە دراوە؟
+     */
+    async function acceptOrder(orderId, isPaid) {
+        const order = currentOrders[orderId];
+        if (!order) return;
+
+        if (isPaid) {
+            // پارە دراوە — دەسڕێتەوە
+            await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
+            fetchOrders();
+        } else {
+            // پارە نەدراوە — دەگوازرێتەوە بۆ بەشی پارەی واسڵ نەکراو
+            const unpaidData = {
+                ...order,
+                unpaidAt: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+            };
+            await fetch(`${API_URL}/unpaid_orders.json`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(unpaidData)
+            });
+            await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
+            fetchOrders();
+            fetchUnpaidOrders();
+        }
+    }
+
+    /* ===== پارەی واسڵ نەکراو ===== */
+    async function fetchUnpaidOrders() {
+        try {
+            const res = await fetch(`${API_URL}/unpaid_orders.json`);
+            if (!res.ok) return;
+            const data = await res.json();
+            const container = document.getElementById('unpaid-container');
+
+            if (!data) {
+                document.getElementById('unpaid-badge').innerText = "0";
+                container.innerHTML = '<p class="empty-state">هیچ داواکارییەکی پارە نەدراو نییە ✨</p>';
+                return;
+            }
+
+            const keys = Object.keys(data);
+            document.getElementById('unpaid-badge').innerText = keys.length;
+
+            container.innerHTML = keys.map(key => {
+                const order = data[key];
+                const itemsHtml = (order.items || []).map(i => `
+                    <div class="order-item">
+                        <span>${i.qty}x ${i.name}</span>
+                        <span>${(i.price * i.qty).toLocaleString()} د.ع</span>
+                    </div>
+                `).join('');
+
+                const noteHtml = order.note ? `
+                    <div class="order-note">
+                        <strong><i class="fa-solid fa-note-sticky"></i> تێبینی موشتەری:</strong>
+                        ${order.note}
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="unpaid-card">
+                        <div class="order-top">
+                            <span class="table-badge">مێزی ژمارە: ${order.table}</span>
+                            <span style="color:#888; font-size:0.85rem;">کاتژمێر: ${order.time || ''}</span>
+                        </div>
+                        ${itemsHtml}
+                        ${noteHtml}
+                        <div style="border-top:1px dashed #333; margin-top:10px; padding-top:8px; display:flex; justify-content:space-between; font-weight:800; color:var(--warning);">
+                            <span>کۆی گشتی:</span>
+                            <span>${Number(order.total).toLocaleString()} دینار</span>
+                        </div>
+                        <button class="paid-btn" onclick="markAsPaid('${key}')">
+                            <i class="fa-solid fa-check-double"></i> پارە درا — سڕینەوە
                         </button>
                     </div>
                 `;
@@ -287,11 +511,60 @@
         }
     }
 
-    async function acceptOrder(orderId) {
-        await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
-        fetchOrders();
+    async function markAsPaid(orderId) {
+        if (!confirm("دڵنیایت پارەکە دراوە؟ داواکارییەکە دەسڕێتەوە.")) return;
+        await fetch(`${API_URL}/unpaid_orders/${orderId}.json`, { method: 'DELETE' });
+        fetchUnpaidOrders();
     }
 
+    /* ===== مێزی بەتاڵ ===== */
+    async function renderEmptyTables() {
+        const container = document.getElementById('empty-tables-container');
+
+        try {
+            const res = await fetch(`${API_URL}/orders.json`);
+            const data = await res.json();
+            const occupiedTables = new Set();
+
+            if (data) {
+                Object.values(data).forEach(order => {
+                    if (order.table) occupiedTables.add(String(order.table).trim());
+                });
+            }
+
+            // هەروەها پارەی واسڵ نەکراو وەک داواکارییەکی چالاک دەژمێردرێت
+            const res2 = await fetch(`${API_URL}/unpaid_orders.json`);
+            const unpaidData = await res2.json();
+            if (unpaidData) {
+                Object.values(unpaidData).forEach(order => {
+                    if (order.table) occupiedTables.add(String(order.table).trim());
+                });
+            }
+
+            const emptyTables = [];
+            for (let i = 1; i <= TOTAL_TABLES; i++) {
+                if (!occupiedTables.has(String(i))) {
+                    emptyTables.push(i);
+                }
+            }
+
+            if (emptyTables.length === 0) {
+                container.innerHTML = '<p class="empty-state" style="grid-column: 1 / -1;">هەموو مێزەکان داواکارییان لەسەرە! 😅</p>';
+                return;
+            }
+
+            container.innerHTML = emptyTables.map(num => `
+                <div class="table-chip">
+                    ${num}
+                    <span>بەتاڵ</span>
+                </div>
+            `).join('');
+        } catch (err) {
+            container.innerHTML = '<p class="empty-state" style="grid-column: 1 / -1;">هەڵە لە بارکردن!</p>';
+        }
+    }
+
+    /* ===== کاڵاکان ===== */
     async function fetchProducts() {
         try {
             const res = await fetch(`${API_URL}/products.json`);
