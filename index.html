@@ -107,9 +107,14 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
+            transition: opacity 0.2s ease;
         }
         .accept-btn { background: var(--success); color: #fff; }
         .unpaid-btn { background: var(--warning); color: #000; }
+        .accept-btn:disabled, .unpaid-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
 
         .form-card {
             background: var(--card-bg); padding: 20px; border-radius: 18px; border: 1px solid #262a34;
@@ -180,7 +185,9 @@
             font-weight: 800;
             cursor: pointer;
             font-size: 0.95rem;
+            transition: opacity 0.2s ease;
         }
+        .paid-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -389,7 +396,6 @@
                     </div>
                 `).join('');
 
-                // تێبینی ئەگەر هەبوو
                 const noteHtml = order.note ? `
                     <div class="order-note">
                         <strong><i class="fa-solid fa-note-sticky"></i> تێبینی موشتەری:</strong>
@@ -410,10 +416,10 @@
                             <span>${Number(order.total).toLocaleString()} دینار</span>
                         </div>
                         <div class="order-actions">
-                            <button class="accept-btn" onclick="acceptOrder('${key}', true)">
+                            <button class="accept-btn" onclick="acceptOrder('${key}', true, this)">
                                 <i class="fa-solid fa-check"></i> پارە دراوە
                             </button>
-                            <button class="unpaid-btn" onclick="acceptOrder('${key}', false)">
+                            <button class="unpaid-btn" onclick="acceptOrder('${key}', false, this)">
                                 <i class="fa-solid fa-clock"></i> پارە نەدراوە
                             </button>
                         </div>
@@ -429,29 +435,59 @@
      * قبووڵکردنی داواکاری
      * @param {string} orderId - کلیلی داواکاری
      * @param {boolean} isPaid - ئایا پارە دراوە؟
+     * @param {HTMLElement} btnEl - دوگمەکە کە کلیکی لێکراوە
      */
-    async function acceptOrder(orderId, isPaid) {
+    async function acceptOrder(orderId, isPaid, btnEl) {
         const order = currentOrders[orderId];
-        if (!order) return;
+        if (!order) {
+            alert("❌ داواکارییەکە نەدۆزرایەوە، تکایە ڕێفڕێش بکە.");
+            return;
+        }
 
-        if (isPaid) {
-            // پارە دراوە — دەسڕێتەوە
-            await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
-            fetchOrders();
-        } else {
-            // پارە نەدراوە — دەگوازرێتەوە بۆ بەشی پارەی واسڵ نەکراو
-            const unpaidData = {
-                ...order,
-                unpaidAt: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-            };
-            await fetch(`${API_URL}/unpaid_orders.json`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(unpaidData)
-            });
-            await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
-            fetchOrders();
-            fetchUnpaidOrders();
+        // ناچالاککردنی هەردوو دوگمە
+        const card = btnEl.closest('.order-card');
+        const paidBtn = card.querySelector('.accept-btn');
+        const unpaidBtn = card.querySelector('.unpaid-btn');
+        paidBtn.disabled = true;
+        unpaidBtn.disabled = true;
+
+        const originalText = btnEl.innerHTML;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> چاوەڕوانبە...';
+
+        try {
+            if (isPaid) {
+                // پارە دراوە — دەسڕێتەوە
+                const res = await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                await fetchOrders();
+            } else {
+                // پارە نەدراوە — دەگوازرێتەوە بۆ بەشی پارەی واسڵ نەکراو
+                const unpaidData = {
+                    ...order,
+                    unpaidAt: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+                };
+
+                const res1 = await fetch(`${API_URL}/unpaid_orders.json`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(unpaidData)
+                });
+                if (!res1.ok) throw new Error(`HTTP ${res1.status} (unpaid)`);
+
+                const res2 = await fetch(`${API_URL}/orders/${orderId}.json`, { method: 'DELETE' });
+                if (!res2.ok) throw new Error(`HTTP ${res2.status} (delete)`);
+
+                // نوێکردنەوەی هەردوو بەش
+                await Promise.all([fetchOrders(), fetchUnpaidOrders()]);
+
+                alert("✅ داواکارییەکە گواسترایەوە بۆ بەشی «پارەی واسڵ نەکراو».");
+            }
+        } catch (err) {
+            alert(`❌ هەڵەیەک ڕوویدا: ${err.message}`);
+            // گەڕاندنەوەی دوگمەکان بۆ دۆخی سەرەتا
+            paidBtn.disabled = false;
+            unpaidBtn.disabled = false;
+            btnEl.innerHTML = originalText;
         }
     }
 
@@ -500,7 +536,7 @@
                             <span>کۆی گشتی:</span>
                             <span>${Number(order.total).toLocaleString()} دینار</span>
                         </div>
-                        <button class="paid-btn" onclick="markAsPaid('${key}')">
+                        <button class="paid-btn" onclick="markAsPaid('${key}', this)">
                             <i class="fa-solid fa-check-double"></i> پارە درا — سڕینەوە
                         </button>
                     </div>
@@ -511,10 +547,22 @@
         }
     }
 
-    async function markAsPaid(orderId) {
+    async function markAsPaid(orderId, btnEl) {
         if (!confirm("دڵنیایت پارەکە دراوە؟ داواکارییەکە دەسڕێتەوە.")) return;
-        await fetch(`${API_URL}/unpaid_orders/${orderId}.json`, { method: 'DELETE' });
-        fetchUnpaidOrders();
+
+        btnEl.disabled = true;
+        const originalText = btnEl.innerHTML;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> چاوەڕوانبە...';
+
+        try {
+            const res = await fetch(`${API_URL}/unpaid_orders/${orderId}.json`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            await fetchUnpaidOrders();
+        } catch (err) {
+            alert(`❌ هەڵەیەک ڕوویدا: ${err.message}`);
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalText;
+        }
     }
 
     /* ===== مێزی بەتاڵ ===== */
@@ -522,8 +570,13 @@
         const container = document.getElementById('empty-tables-container');
 
         try {
-            const res = await fetch(`${API_URL}/orders.json`);
-            const data = await res.json();
+            const [res1, res2] = await Promise.all([
+                fetch(`${API_URL}/orders.json`),
+                fetch(`${API_URL}/unpaid_orders.json`)
+            ]);
+            const data = await res1.json();
+            const unpaidData = await res2.json();
+
             const occupiedTables = new Set();
 
             if (data) {
@@ -531,10 +584,6 @@
                     if (order.table) occupiedTables.add(String(order.table).trim());
                 });
             }
-
-            // هەروەها پارەی واسڵ نەکراو وەک داواکارییەکی چالاک دەژمێردرێت
-            const res2 = await fetch(`${API_URL}/unpaid_orders.json`);
-            const unpaidData = await res2.json();
             if (unpaidData) {
                 Object.values(unpaidData).forEach(order => {
                     if (order.table) occupiedTables.add(String(order.table).trim());
